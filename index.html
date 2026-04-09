@@ -1,0 +1,893 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AURA - AI Agent Interface</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500&family=Syne:wght@500;700;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-color: #09090b;
+            --surface-color: #121214;
+            --border-color: #27272a;
+            --accent-color: #c084fc; /* Mystic Purple */
+            --accent-glow: rgba(192, 132, 252, 0.3);
+            --text-primary: #f4f4f5;
+            --text-secondary: #a1a1aa;
+            --font-display: 'Syne', sans-serif;
+            --font-body: 'Outfit', sans-serif;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-primary);
+            font-family: var(--font-body);
+            height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            position: relative;
+        }
+
+        /* Background Ambient Glow */
+        .ambient-light {
+            position: absolute;
+            width: 60vw;
+            height: 60vw;
+            background: radial-gradient(circle, var(--accent-glow) 0%, transparent 70%);
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            filter: blur(80px);
+            z-index: 0;
+            pointer-events: none;
+            animation: pulse 8s infinite alternate ease-in-out;
+        }
+
+        @keyframes pulse {
+            0% { transform: translate(-50%, -50%) scale(1); opacity: 0.4; }
+            100% { transform: translate(-50%, -50%) scale(1.3); opacity: 0.7; }
+        }
+
+        /* Noise Overlay */
+        .noise {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)' opacity='0.06'/%3E%3C/svg%3E");
+            z-index: 1;
+            pointer-events: none;
+        }
+
+        .chat-container {
+            position: relative;
+            z-index: 10;
+            width: 100%;
+            max-width: 480px;
+            height: 85vh;
+            background: rgba(18, 18, 20, 0.55);
+            backdrop-filter: blur(24px);
+            -webkit-backdrop-filter: blur(24px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 24px;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 0 30px 60px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+            overflow: hidden;
+        }
+
+        .header {
+            padding: 24px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background: linear-gradient(180deg, rgba(255,255,255,0.04) 0%, transparent 100%);
+        }
+
+        .agent-info {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+        }
+
+        .agent-avatar {
+            width: 48px;
+            height: 48px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #18181b 0%, #09090b 100%);
+            border: 1px solid rgba(192, 132, 252, 0.3);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+        }
+
+        .agent-avatar::after {
+            content: '';
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+            box-shadow: 0 0 20px var(--accent-color);
+            opacity: 0.4;
+            animation: avatarPulse 4s infinite ease-in-out;
+        }
+
+        @keyframes avatarPulse {
+            0% { transform: scale(1); opacity: 0.2; }
+            50% { transform: scale(1.15); opacity: 0.6; }
+            100% { transform: scale(1); opacity: 0.2; }
+        }
+
+        .agent-avatar svg {
+            width: 20px;
+            height: 20px;
+            color: var(--accent-color);
+        }
+
+        .agent-details h1 {
+            font-family: var(--font-display);
+            font-size: 1.25rem;
+            font-weight: 700;
+            letter-spacing: -0.02em;
+            margin-bottom: 4px;
+            background: linear-gradient(90deg, #fff, #a1a1aa);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .agent-status {
+            font-size: 0.7rem;
+            color: var(--accent-color);
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-weight: 500;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+        }
+
+        .status-dot {
+            width: 6px;
+            height: 6px;
+            background-color: var(--accent-color);
+            border-radius: 50%;
+            box-shadow: 0 0 10px var(--accent-color);
+        }
+
+        .header-actions {
+            display: flex;
+            gap: 12px;
+        }
+
+        .icon-btn {
+            background: none;
+            border: none;
+            color: var(--text-secondary);
+            cursor: pointer;
+            padding: 8px;
+            border-radius: 50%;
+            transition: all 0.2s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .icon-btn:hover {
+            color: var(--text-primary);
+            background: rgba(255, 255, 255, 0.05);
+        }
+
+        .messages {
+            flex: 1;
+            padding: 24px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 28px;
+            scroll-behavior: smooth;
+        }
+
+        .messages::-webkit-scrollbar {
+            width: 4px;
+        }
+        .messages::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        .messages::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+        }
+
+        .message {
+            display: flex;
+            flex-direction: column;
+            max-width: 85%;
+            animation: slideUp 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+            opacity: 0;
+            transform: translateY(20px);
+        }
+
+        @keyframes slideUp {
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .message.agent {
+            align-self: flex-start;
+        }
+
+        .message.user {
+            align-self: flex-end;
+            align-items: flex-end;
+        }
+
+        .message-content {
+            padding: 16px 20px;
+            border-radius: 20px;
+            font-size: 0.95rem;
+            line-height: 1.6;
+            position: relative;
+            letter-spacing: 0.01em;
+            white-space: pre-wrap;
+        }
+
+        .message.agent .message-content {
+            background: rgba(192, 132, 252, 0.04);
+            border: 1px solid rgba(192, 132, 252, 0.15);
+            box-shadow: inset 0 0 20px rgba(192, 132, 252, 0.02);
+            border-top-left-radius: 4px;
+            color: var(--text-primary);
+        }
+
+        .message.user .message-content {
+            background: linear-gradient(135deg, var(--text-primary) 0%, #d4d4d8 100%);
+            color: var(--bg-color);
+            border-bottom-right-radius: 4px;
+            font-weight: 500;
+            box-shadow: 0 10px 20px rgba(0,0,0,0.2);
+        }
+
+        .message-time {
+            font-size: 0.7rem;
+            color: var(--text-secondary);
+            margin-top: 8px;
+            font-variant-numeric: tabular-nums;
+            opacity: 0.7;
+        }
+
+        .input-area {
+            padding: 20px 24px;
+            background: rgba(0, 0, 0, 0.3);
+            border-top: 1px solid rgba(255, 255, 255, 0.05);
+            backdrop-filter: blur(10px);
+        }
+
+        .input-wrapper {
+            position: relative;
+            display: flex;
+            align-items: center;
+        }
+
+        .input-wrapper input {
+            width: 100%;
+            background: rgba(255, 255, 255, 0.04);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 16px;
+            padding: 16px 60px 16px 20px;
+            color: var(--text-primary);
+            font-family: var(--font-body);
+            font-size: 0.95rem;
+            transition: all 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
+            outline: none;
+        }
+
+        .input-wrapper input:focus {
+            border-color: rgba(192, 132, 252, 0.5);
+            background: rgba(192, 132, 252, 0.08);
+            box-shadow: 0 0 0 4px rgba(192, 132, 252, 0.1);
+        }
+
+        .input-wrapper input::placeholder {
+            color: var(--text-secondary);
+            opacity: 0.6;
+        }
+
+        .input-wrapper input:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .send-btn {
+            position: absolute;
+            right: 8px;
+            width: 40px;
+            height: 40px;
+            border-radius: 12px;
+            background: var(--text-primary);
+            border: none;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
+            color: var(--bg-color);
+        }
+
+        .send-btn:hover:not(:disabled) {
+            transform: scale(1.05);
+            background: var(--accent-color);
+            box-shadow: 0 0 15px var(--accent-glow);
+            color: #fff;
+        }
+
+        .send-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .send-btn svg {
+            width: 18px;
+            height: 18px;
+            transition: transform 0.3s ease;
+        }
+
+        .send-btn:hover:not(:disabled) svg {
+            transform: translateX(2px) translateY(-2px);
+        }
+
+        /* Typing Indicator */
+        .typing-indicator {
+            display: none;
+            gap: 6px;
+            padding: 18px 20px;
+            background: rgba(192, 132, 252, 0.02);
+            border: 1px solid rgba(192, 132, 252, 0.1);
+            border-radius: 20px;
+            border-top-left-radius: 4px;
+            width: fit-content;
+            animation: slideUp 0.3s ease forwards;
+        }
+
+        .typing-indicator.active {
+            display: flex;
+            align-items: center;
+        }
+
+        .dot {
+            width: 5px;
+            height: 5px;
+            background: var(--accent-color);
+            border-radius: 50%;
+            animation: typing 1.4s infinite ease-in-out both;
+        }
+
+        .dot:nth-child(1) { animation-delay: -0.32s; }
+        .dot:nth-child(2) { animation-delay: -0.16s; }
+
+        @keyframes typing {
+            0%, 80%, 100% { transform: scale(0.5); opacity: 0.3; }
+            40% { transform: scale(1.2); opacity: 1; box-shadow: 0 0 8px var(--accent-color); }
+        }
+
+        /* Modal Settings */
+        .modal-overlay {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0, 0, 0, 0.6);
+            backdrop-filter: blur(8px);
+            z-index: 100;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s ease;
+        }
+
+        .modal-overlay.active {
+            opacity: 1;
+            pointer-events: all;
+        }
+
+        .modal-content {
+            width: 90%;
+            max-width: 400px;
+            background: rgba(24, 24, 27, 0.95);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 20px;
+            padding: 24px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.5);
+            transform: translateY(20px);
+            transition: transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
+        }
+
+        .modal-overlay.active .modal-content {
+            transform: translateY(0);
+        }
+
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+
+        .modal-header h2 {
+            font-family: var(--font-display);
+            font-size: 1.2rem;
+            color: #fff;
+        }
+
+        .form-group {
+            margin-bottom: 16px;
+        }
+
+        .form-group label {
+            display: block;
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+            margin-bottom: 8px;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        .form-group input {
+            width: 100%;
+            background: rgba(0, 0, 0, 0.3);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 12px;
+            padding: 12px 16px;
+            color: var(--text-primary);
+            font-family: var(--font-body);
+            outline: none;
+            transition: border-color 0.2s;
+        }
+
+        .form-group input:focus {
+            border-color: var(--accent-color);
+        }
+
+        .modal-actions {
+            display: flex;
+            justify-content: flex-end;
+            gap: 12px;
+            margin-top: 24px;
+        }
+
+        .btn {
+            padding: 10px 20px;
+            border-radius: 10px;
+            font-family: var(--font-body);
+            font-weight: 500;
+            cursor: pointer;
+            border: none;
+            transition: all 0.2s;
+        }
+
+        .btn-cancel {
+            background: transparent;
+            color: var(--text-secondary);
+        }
+
+        .btn-cancel:hover {
+            color: #fff;
+            background: rgba(255, 255, 255, 0.05);
+        }
+
+        .btn-save {
+            background: var(--text-primary);
+            color: var(--bg-color);
+        }
+
+        .btn-save:hover {
+            background: var(--accent-color);
+            color: #fff;
+            box-shadow: 0 0 15px var(--accent-glow);
+        }
+
+        /* Form Select */
+        .form-group select {
+            width: 100%;
+            background: rgba(0, 0, 0, 0.3);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 12px;
+            padding: 12px 16px;
+            color: var(--text-primary);
+            font-family: var(--font-body);
+            font-size: 0.95rem;
+            outline: none;
+            cursor: pointer;
+            transition: border-color 0.2s;
+            appearance: none;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='%23a1a1aa' viewBox='0 0 16 16'%3E%3Cpath d='M8 11L3 6h10l-5 5z'/%3E%3C/svg%3E");
+            background-repeat: no-repeat;
+            background-position: right 16px center;
+        }
+
+        .form-group select:focus {
+            border-color: var(--accent-color);
+        }
+
+        .form-group select option {
+            background: #18181b;
+            color: #f4f4f5;
+        }
+
+        .form-row {
+            display: flex;
+            gap: 12px;
+        }
+
+        .form-group.half {
+            flex: 1;
+        }
+
+        @media (max-width: 600px) {
+            .chat-container {
+                height: 100vh;
+                max-width: 100%;
+                border-radius: 0;
+                border: none;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="ambient-light"></div>
+    <div class="noise"></div>
+
+    <div class="chat-container">
+        <header class="header">
+            <div class="agent-info">
+                <div class="agent-avatar">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <polygon points="12 2 2 22 12 17 22 22 12 2"></polygon>
+                    </svg>
+                </div>
+                <div class="agent-details">
+                    <h1>AURA_AI</h1>
+                    <div class="agent-status">
+                        <span class="status-dot"></span>
+                        Neural Link Active
+                    </div>
+                </div>
+            </div>
+            <div class="header-actions">
+                <button class="icon-btn" id="btn-settings" title="API Settings">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="12" cy="12" r="3"></circle>
+                        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+                    </svg>
+                </button>
+            </div>
+        </header>
+
+        <div class="messages" id="messages-container">
+            <div class="message agent" style="animation-delay: 0.1s">
+                <div class="message-content">Hello. I am Aura, your cognitive companion. 
+Please click the settings icon in the top right to configure your API key before we begin.</div>
+                <div class="message-time" id="initial-time"></div>
+            </div>
+            <div class="typing-indicator" id="typing-indicator">
+                <div class="dot"></div>
+                <div class="dot"></div>
+                <div class="dot"></div>
+            </div>
+        </div>
+
+        <div class="input-area">
+            <div class="input-wrapper">
+                <input type="text" id="chat-input" placeholder="Initiate sequence..." autocomplete="off">
+                <button class="send-btn" id="send-btn">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <line x1="22" y1="2" x2="11" y2="13"></line>
+                        <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+                    </svg>
+                </button>
+            </div>
+        </div>
+
+        <!-- Settings Modal -->
+        <div class="modal-overlay" id="modal-overlay">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h2>API Configuration</h2>
+                    <button class="icon-btn" id="btn-close-modal">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <line x1="18" y1="6" x2="6" y2="18"></line>
+                            <line x1="6" y1="6" x2="18" y2="18"></line>
+                        </svg>
+                    </button>
+                </div>
+                
+                <div class="form-group">
+                    <label>Provider</label>
+                    <select id="setting-provider">
+                        <option value="custom">Custom URL</option>
+                        <option value="openai">OpenAI</option>
+                        <option value="deepseek">DeepSeek</option>
+                        <option value="anthropic">Anthropic (Claude)</option>
+                        <option value="azure">Azure OpenAI</option>
+                        <option value="qianwen">Qianwen (Alibaba)</option>
+                        <option value="moonshot">Moonshot (Kimi)</option>
+                        <option value="zhipu">Zhipu (GLM)</option>
+                    </select>
+                </div>
+                
+                <div class="form-group" id="group-url">
+                    <label>Base URL</label>
+                    <input type="text" id="setting-url" placeholder="https://api.openai.com/v1" value="https://api.openai.com/v1">
+                </div>
+                
+                <div class="form-group">
+                    <label>API Key</label>
+                    <input type="password" id="setting-key" placeholder="sk-...">
+                </div>
+                
+                <div class="form-group">
+                    <label>Model Name</label>
+                    <input type="text" id="setting-model" placeholder="gpt-3.5-turbo" value="gpt-3.5-turbo">
+                </div>
+                
+                <div class="form-row">
+                    <div class="form-group half">
+                        <label>Temperature</label>
+                        <input type="number" id="setting-temperature" placeholder="0.7" value="0.7" step="0.1" min="0" max="2">
+                    </div>
+                    <div class="form-group half">
+                        <label>Max Tokens</label>
+                        <input type="number" id="setting-max-tokens" placeholder="2048" value="2048" min="1" max="32000">
+                    </div>
+                </div>
+                
+                <div class="modal-actions">
+                    <button class="btn btn-cancel" id="btn-cancel">Cancel</button>
+                    <button class="btn btn-save" id="btn-save">Save Parameters</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const input = document.getElementById('chat-input');
+        const sendBtn = document.getElementById('send-btn');
+        const messagesContainer = document.getElementById('messages-container');
+        const typingIndicator = document.getElementById('typing-indicator');
+
+        // Modal Elements
+        const modalOverlay = document.getElementById('modal-overlay');
+        const btnSettings = document.getElementById('btn-settings');
+        const btnCloseModal = document.getElementById('btn-close-modal');
+        const btnCancel = document.getElementById('btn-cancel');
+        const btnSave = document.getElementById('btn-save');
+        
+        const inputProvider = document.getElementById('setting-provider');
+        const inputUrl = document.getElementById('setting-url');
+        const inputKey = document.getElementById('setting-key');
+        const inputModel = document.getElementById('setting-model');
+        const inputTemperature = document.getElementById('setting-temperature');
+        const inputMaxTokens = document.getElementById('setting-max-tokens');
+
+        const providerConfigs = {
+            openai: { url: 'https://api.openai.com/v1', model: 'gpt-3.5-turbo' },
+            deepseek: { url: 'https://api.deepseek.com/v1', model: 'deepseek-chat' },
+            anthropic: { url: 'https://api.anthropic.com/v1', model: 'claude-3-haiku-20240307' },
+            azure: { url: '', model: 'gpt-35-turbo' },
+            qianwen: { url: 'https://dashscope.aliyuncs.com/compatible-mode/v1', model: 'qwen-turbo' },
+            moonshot: { url: 'https://api.moonshot.cn/v1', model: 'moonshot-v1-8k' },
+            zhipu: { url: 'https://open.bigmodel.cn/api/paas/v4', model: 'glm-4-flash' },
+            custom: { url: '', model: '' }
+        };
+
+        inputProvider.addEventListener('change', () => {
+            const provider = inputProvider.value;
+            const config = providerConfigs[provider];
+            if (provider === 'custom') {
+                inputUrl.value = '';
+                inputUrl.placeholder = 'https://your-api-endpoint.com/v1';
+            } else {
+                inputUrl.value = config.url;
+            }
+            if (config.model) {
+                inputModel.value = config.model;
+            }
+        });
+
+        // State
+        let conversationHistory = [
+            { role: "system", content: "You are AURA, an advanced AI cognitive companion with a sleek, futuristic persona. Keep your answers concise, intelligent, and slightly enigmatic." }
+        ];
+
+        // Load Settings
+        function loadSettings() {
+            const provider = localStorage.getItem('aura_provider');
+            const url = localStorage.getItem('aura_base_url');
+            const key = localStorage.getItem('aura_api_key');
+            const model = localStorage.getItem('aura_model');
+            const temperature = localStorage.getItem('aura_temperature');
+            const maxTokens = localStorage.getItem('aura_max_tokens');
+            
+            if (provider) inputProvider.value = provider;
+            if (url) inputUrl.value = url;
+            if (key) inputKey.value = key;
+            if (model) inputModel.value = model;
+            if (temperature) inputTemperature.value = temperature;
+            if (maxTokens) inputMaxTokens.value = maxTokens;
+        }
+
+        // Save Settings
+        function saveSettings() {
+            localStorage.setItem('aura_provider', inputProvider.value);
+            localStorage.setItem('aura_base_url', inputUrl.value.trim() || providerConfigs[inputProvider.value]?.url || '');
+            localStorage.setItem('aura_api_key', inputKey.value.trim());
+            localStorage.setItem('aura_model', inputModel.value.trim() || providerConfigs[inputProvider.value]?.model || 'gpt-3.5-turbo');
+            localStorage.setItem('aura_temperature', inputTemperature.value.trim() || '0.7');
+            localStorage.setItem('aura_max_tokens', inputMaxTokens.value.trim() || '2048');
+            modalOverlay.classList.remove('active');
+        }
+
+        // Modal Listeners
+        btnSettings.addEventListener('click', () => {
+            loadSettings();
+            modalOverlay.classList.add('active');
+        });
+        btnCloseModal.addEventListener('click', () => modalOverlay.classList.remove('active'));
+        btnCancel.addEventListener('click', () => modalOverlay.classList.remove('active'));
+        btnSave.addEventListener('click', saveSettings);
+
+        // Time utility
+        function getCurrentTime() {
+            const now = new Date();
+            let hours = now.getHours();
+            let minutes = now.getMinutes();
+            const ampm = hours >= 12 ? 'PM' : 'AM';
+            hours = hours % 12;
+            hours = hours ? hours : 12;
+            minutes = minutes < 10 ? '0' + minutes : minutes;
+            return hours + ':' + minutes + ' ' + ampm;
+        }
+
+        document.getElementById('initial-time').textContent = getCurrentTime();
+
+        function addMessage(text, sender) {
+            const messageDiv = document.createElement('div');
+            messageDiv.className = `message ${sender}`;
+            
+            const contentDiv = document.createElement('div');
+            contentDiv.className = 'message-content';
+            contentDiv.textContent = text;
+            
+            const timeDiv = document.createElement('div');
+            timeDiv.className = 'message-time';
+            timeDiv.textContent = getCurrentTime();
+
+            messageDiv.appendChild(contentDiv);
+            messageDiv.appendChild(timeDiv);
+            
+            messagesContainer.insertBefore(messageDiv, typingIndicator);
+            scrollToBottom();
+        }
+
+        function scrollToBottom() {
+            messagesContainer.scrollTop = messagesContainer.scrollHeight;
+        }
+
+        async function fetchAIResponse(userText) {
+            const apiKey = localStorage.getItem('aura_api_key');
+            const baseUrl = localStorage.getItem('aura_base_url') || 'https://api.openai.com/v1';
+            const model = localStorage.getItem('aura_model') || 'gpt-3.5-turbo';
+            const temperature = parseFloat(localStorage.getItem('aura_temperature')) || 0.7;
+            const maxTokens = parseInt(localStorage.getItem('aura_max_tokens')) || 2048;
+            const provider = localStorage.getItem('aura_provider');
+
+            if (!apiKey) {
+                return "System Alert: API Key not found. Please click the settings icon in the top right to configure your connection parameters.";
+            }
+
+            conversationHistory.push({ role: "user", content: userText });
+
+            let requestBody = {
+                model: model,
+                messages: conversationHistory,
+                temperature: temperature,
+                max_tokens: maxTokens
+            };
+
+            let headers = {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${apiKey}`
+            };
+
+            if (provider === 'anthropic') {
+                headers['x-api-key'] = apiKey;
+                headers['anthropic-version'] = '2023-06-01';
+                delete headers['Authorization'];
+                requestBody = {
+                    model: model,
+                    max_tokens: maxTokens,
+                    messages: conversationHistory
+                };
+            }
+
+            try {
+                const controller = new AbortController();
+                const timeoutId = setTimeout(() => controller.abort(), 30000);
+
+                const response = await fetch(`${baseUrl}/chat/completions`, {
+                    method: 'POST',
+                    headers: headers,
+                    body: JSON.stringify(requestBody),
+                    signal: controller.signal
+                });
+
+                clearTimeout(timeoutId);
+
+                if (!response.ok) {
+                    const errData = await response.json();
+                    throw new Error(errData.error?.message || errData.message || 'API request failed');
+                }
+
+                const data = await response.json();
+                let aiText;
+                
+                if (provider === 'anthropic') {
+                    aiText = data.content[0].text;
+                } else {
+                    aiText = data.choices[0].message.content;
+                }
+
+                conversationHistory.push({ role: "assistant", content: aiText });
+                return aiText;
+            } catch (error) {
+                console.error(error);
+                if (error.name === 'AbortError') {
+                    return 'Connection Timeout: The request took too long. Please check your network and try again.';
+                }
+                return `Connection Anomaly: ${error.message}`;
+            }
+        }
+
+        async function handleSend() {
+            const text = input.value.trim();
+            if (!text) return;
+
+            // UI updates for user message
+            addMessage(text, 'user');
+            input.value = '';
+            input.disabled = true;
+            sendBtn.disabled = true;
+
+            typingIndicator.classList.add('active');
+            scrollToBottom();
+
+            // Fetch response from API
+            const responseText = await fetchAIResponse(text);
+
+            // UI updates for agent message
+            typingIndicator.classList.remove('active');
+            addMessage(responseText, 'agent');
+            
+            input.disabled = false;
+            sendBtn.disabled = false;
+            input.focus();
+        }
+
+        sendBtn.addEventListener('click', handleSend);
+        input.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter' && !input.disabled) handleSend();
+        });
+
+        // Initialize
+        loadSettings();
+    </script>
+</body>
+</html>
